@@ -6,24 +6,48 @@ from inventory.data import find_item, inventory, next_id
 
 app = Flask(__name__)
 
+ALLOWED_FIELDS = (
+    "barcode",
+    "product_name",
+    "brands",
+    "ingredients_text",
+    "price",
+    "stock",
+)
 
-def validate_item(data: dict) -> str | None:
+
+def check_number(data: dict, field: str, whole: bool = False) -> str | None:
+    """Validate that field in data is a non-negative int (if whole) or number."""
+    value = data.get(field)
+    expected_type = int if whole else (int, float)
+    if isinstance(value, bool) or not isinstance(value, expected_type) or value < 0:
+        kind = "whole number" if whole else "number"
+        return f"{field} must be a {kind} >= 0"
+    return None
+
+
+def validate_item(data: dict, partial: bool = False) -> str | None:
     """Validate incoming item fields. Return an error message or None if valid."""
-    product_name = data.get("product_name")
-    if not isinstance(product_name, str) or not product_name.strip():
-        return "product_name is required and must not be blank"
+    if partial and not any(field in data for field in ALLOWED_FIELDS):
+        return "No fields to update"
 
-    price = data.get("price")
-    if isinstance(price, bool) or not isinstance(price, (int, float)) or price < 0:
-        return "price is required and must be a number >= 0"
+    if not partial or "product_name" in data:
+        product_name = data.get("product_name")
+        if not isinstance(product_name, str) or not product_name.strip():
+            return "product_name must be a non-empty string"
 
-    stock = data.get("stock")
-    if isinstance(stock, bool) or not isinstance(stock, int) or stock < 0:
-        return "stock is required and must be a whole number >= 0"
+    if not partial or "price" in data:
+        error = check_number(data, "price")
+        if error:
+            return error
+
+    if not partial or "stock" in data:
+        error = check_number(data, "stock", whole=True)
+        if error:
+            return error
 
     for field in ("barcode", "brands", "ingredients_text"):
-        value = data.get(field)
-        if value is not None and not isinstance(value, str):
+        if field in data and data[field] is not None and not isinstance(data[field], str):
             return f"{field} must be a string"
 
     return None
@@ -56,7 +80,7 @@ def create_inventory_item():
     if not isinstance(data, dict):
         return jsonify({"error": "Request body must be a JSON object"}), 400
 
-    error = validate_item(data)
+    error = validate_item(data, partial=False)
     if error is not None:
         return jsonify({"error": error}), 400
 
@@ -71,6 +95,32 @@ def create_inventory_item():
     }
     inventory.append(new_item)
     return jsonify(new_item), 201
+
+
+@app.patch("/inventory/<int:item_id>")
+def update_inventory_item(item_id: int):
+    item = find_item(item_id)
+    if item is None:
+        return jsonify({"error": "Item not found"}), 404
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be a JSON object"}), 400
+
+    error = validate_item(data, partial=True)
+    if error is not None:
+        return jsonify({"error": error}), 400
+
+    for field in ALLOWED_FIELDS:
+        if field in data:
+            if field == "price":
+                item[field] = float(data[field])
+            elif field == "stock":
+                item[field] = data[field]
+            else:
+                item[field] = (data[field] or "").strip()
+
+    return jsonify(item), 200
 
 
 if __name__ == "__main__":

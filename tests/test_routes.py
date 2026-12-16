@@ -89,3 +89,36 @@ def test_create_inventory_item_text_price(client):
 
     assert response.status_code == 400
     assert "error" in response.get_json()
+
+
+def test_patch_inventory_item_price_only(client):
+    response = client.patch("/inventory/1", json={"price": 2.5})
+    updated = response.get_json()
+
+    assert response.status_code == 200
+    assert updated["price"] == 2.5
+    assert updated["stock"] == 20
+
+    verify_response = client.get("/inventory/1")
+    assert verify_response.get_json()["price"] == 2.5
+
+
+def test_patch_inventory_item_negative_stock(client):
+    response = client.patch("/inventory/1", json={"stock": -5})
+
+    assert response.status_code == 400
+    assert "error" in response.get_json()
+
+
+def test_patch_inventory_item_not_found(client):
+    response = client.patch("/inventory/99", json={"price": 2.5})
+
+    assert response.status_code == 404
+    assert response.get_json() == {"error": "Item not found"}
+
+
+def test_patch_inventory_item_empty_body(client):
+    response = client.patch("/inventory/1", json={})
+
+    assert response.status_code == 400
+    assert response.get_json() == {"error": "No fields to update"}
