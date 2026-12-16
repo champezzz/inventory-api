@@ -37,3 +37,55 @@ def test_get_inventory_item_not_found(client):
 
     assert response.status_code == 404
     assert data == {"error": "Item not found"}
+
+
+def test_create_inventory_item_valid(client):
+    response = client.post(
+        "/inventory",
+        json={
+            "barcode": "0013000006408",
+            "product_name": "Tomato Ketchup",
+            "brands": "Heinz",
+            "ingredients_text": "Tomato concentrate, vinegar, sugar, salt.",
+            "price": 3.49,
+            "stock": 15,
+        },
+    )
+    created = response.get_json()
+
+    assert response.status_code == 201
+    assert created["id"] == 5
+    assert created["product_name"] == "Tomato Ketchup"
+
+    all_response = client.get("/inventory")
+    assert len(all_response.get_json()) == 5
+
+
+def test_create_inventory_item_missing_product_name(client):
+    response = client.post(
+        "/inventory",
+        json={"price": 2.99, "stock": 10},
+    )
+
+    assert response.status_code == 400
+    assert "error" in response.get_json()
+
+
+def test_create_inventory_item_negative_price(client):
+    response = client.post(
+        "/inventory",
+        json={"product_name": "Orange Juice", "price": -1, "stock": 10},
+    )
+
+    assert response.status_code == 400
+    assert "error" in response.get_json()
+
+
+def test_create_inventory_item_text_price(client):
+    response = client.post(
+        "/inventory",
+        json={"product_name": "Orange Juice", "price": "cheap", "stock": 10},
+    )
+
+    assert response.status_code == 400
+    assert "error" in response.get_json()
