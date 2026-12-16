@@ -122,3 +122,22 @@ def test_patch_inventory_item_empty_body(client):
 
     assert response.status_code == 400
     assert response.get_json() == {"error": "No fields to update"}
+
+
+def test_delete_inventory_item_found(client):
+    response = client.delete("/inventory/1")
+    data = response.get_json()
+
+    assert response.status_code == 200
+    assert data == {"message": "Item deleted"}
+
+    assert client.get("/inventory/1").status_code == 404
+    assert len(client.get("/inventory").get_json()) == 3
+
+
+def test_delete_inventory_item_not_found(client):
+    response = client.delete("/inventory/99")
+    data = response.get_json()
+
+    assert response.status_code == 404
+    assert data == {"error": "Item not found"}

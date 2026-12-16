@@ -123,5 +123,15 @@ def update_inventory_item(item_id: int):
     return jsonify(item), 200
 
 
+@app.delete("/inventory/<int:item_id>")
+def delete_inventory_item(item_id: int):
+    item = find_item(item_id)
+    if item is None:
+        return jsonify({"error": "Item not found"}), 404
+
+    inventory.remove(item)
+    return jsonify({"message": "Item deleted"}), 200
+
+
 if __name__ == "__main__":
     app.run(port=5555, debug=True)
