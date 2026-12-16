@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 
 from inventory.app import app
@@ -141,3 +143,33 @@ def test_delete_inventory_item_not_found(client):
 
     assert response.status_code == 404
     assert data == {"error": "Item not found"}
+
+
+@patch("inventory.app.fetch_product_by_barcode")
+def test_lookup_product_found(mock_fetch, client):
+    mock_fetch.return_value = {"barcode": "123", "product_name": "Test Milk"}
+
+    response = client.get("/products/lookup?barcode=123")
+    data = response.get_json()
+
+    assert response.status_code == 200
+    assert data["product_name"] == "Test Milk"
+
+
+@patch("inventory.app.fetch_product_by_barcode")
+def test_lookup_product_not_found(mock_fetch, client):
+    mock_fetch.return_value = None
+
+    response = client.get("/products/lookup?barcode=123")
+    data = response.get_json()
+
+    assert response.status_code == 404
+    assert data == {"error": "Product not found"}
+
+
+def test_lookup_product_missing_barcode(client):
+    response = client.get("/products/lookup")
+    data = response.get_json()
+
+    assert response.status_code == 400
+    assert "error" in data
