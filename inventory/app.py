@@ -3,6 +3,7 @@ from __future__ import annotations
 from flask import Flask, jsonify, request
 
 from inventory.data import find_item, inventory, next_id
+from inventory.external_api import ExternalAPIError, fetch_product_by_barcode
 
 app = Flask(__name__)
 
@@ -131,6 +132,23 @@ def delete_inventory_item(item_id: int):
 
     inventory.remove(item)
     return jsonify({"message": "Item deleted"}), 200
+
+
+@app.get("/products/lookup")
+def lookup_product():
+    barcode = (request.args.get("barcode") or "").strip()
+    if not barcode:
+        return jsonify({"error": "barcode query parameter is required"}), 400
+
+    try:
+        product = fetch_product_by_barcode(barcode)
+    except ExternalAPIError:
+        return jsonify({"error": "OpenFoodFacts is unavailable"}), 503
+
+    if product is None:
+        return jsonify({"error": "Product not found"}), 404
+
+    return jsonify(product), 200
 
 
 if __name__ == "__main__":
